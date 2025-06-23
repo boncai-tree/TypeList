@@ -136,7 +136,7 @@ struct map_find_impl;
 template <typename... Lists, typename Key>
 struct map_find_impl<TypeList<Lists...>, Key> {
   template <typename... Other>
-  TypeList<Key, Other...> f(TypeList<Key, Other...>*);
+  static TypeList<Key, Other...> f(TypeList<Key, Other...>*);
 
   using derived = inherit<Lists...>;
 
@@ -173,11 +173,11 @@ private:
   };
 
   template <std::size_t... Is>
-  static constexpr List<typename get_value<map_find<enumeratedList, index<2 * Is>>>::type...>
+  static List<typename get_value<map_find<enumeratedList, index<2 * Is>>>::type...>
       select_first(std::index_sequence<Is...>);
 
   template <std::size_t... Is>
-  static constexpr List<typename get_value<map_find<enumeratedList, index<2 * Is + 1>>>::type...>
+  static List<typename get_value<map_find<enumeratedList, index<2 * Is + 1>>>::type...>
       select_second(std::index_sequence<Is...>);
 
 public:
@@ -240,7 +240,7 @@ template <typename List, template <typename...> typename Compare>
 using merge_sort = typename merge_sort_impl<List, Compare>::value;
 
 template <typename List, template <typename...> typename Compare>
-struct merge_sort_impl<List, Compare> {
+struct merge_sort_impl {
   using first = typename split_impl<List>::first;
   using second = typename split_impl<List>::second;
 
