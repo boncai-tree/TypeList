@@ -108,8 +108,8 @@ struct index {
 template <typename List>
 struct count_impl;
 
-template <typename... Types>
-struct count_impl<TypeList<Types...>> {
+template <typename... Types, template <typename...> typename List>
+struct count_impl<List<Types...>> {
   static constexpr std::size_t value = sizeof...(Types);
 };
 
@@ -119,9 +119,9 @@ inline constexpr std::size_t count = count_impl<List>::value;
 template <typename List, typename Seq>
 struct enumerate_impl;
 
-template <typename... Types, std::size_t... INDICES>
-struct enumerate_impl<TypeList<Types...>, std::index_sequence<INDICES...>> {
-  using type = TypeList<TypeList<index<INDICES>, Types>...>;
+template <typename... Types, std::size_t... INDICES, template <typename...> typename List>
+struct enumerate_impl<List<Types...>, std::index_sequence<INDICES...>> {
+  using type = List<List<index<INDICES>, Types>...>;
 };
 
 template <typename List>
@@ -133,10 +133,10 @@ struct inherit : Types... {};
 template <typename Map, typename Key>
 struct map_find_impl;
 
-template <typename... Lists, typename Key>
-struct map_find_impl<TypeList<Lists...>, Key> {
+template <typename... Lists, typename Key, template <typename...> typename List>
+struct map_find_impl<List<Lists...>, Key> {
   template <typename... Other>
-  static TypeList<Key, Other...> f(TypeList<Key, Other...>*);
+  static List<Key, Other...> f(List<Key, Other...>*);
 
   using derived = inherit<Lists...>;
 
@@ -150,7 +150,7 @@ using map_find = typename map_find_impl<Map, Key>::type;
 template <typename List>
 struct split_impl;
 
-template <template <typename...> class List, typename... Ts>
+template <template <typename...> typename List, typename... Ts>
 struct split_impl<List<Ts...>> {
 private:
   using ourList = List<Ts...>;
@@ -167,8 +167,8 @@ private:
   template <typename Entry>
   struct get_value;
 
-  template <std::size_t I, typename T>
-  struct get_value<TypeList<index<I>, T>> {
+  template <std::size_t I, typename T, template <typename...> typename ListType>
+  struct get_value<ListType<index<I>, T>> {
     using type = T;
   };
 
