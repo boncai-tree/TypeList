@@ -100,20 +100,108 @@ struct flatten_impl<List<Types...>> {
 
 /** merge_sort<List, Compare> **/
 
+template <std::size_t VALUE>
+struct index {
+  static constexpr std::size_t value = VALUE;
+};
+
+template <typename List>
+struct count_impl;
+
+template <typename... Types>
+struct count_impl<TypeList<Types...>> {
+  static constexpr std::size_t value = sizeof...(Types);
+};
+
+template <typename List>
+inline constexpr std::size_t count = count_impl<List>::value;
+
+template <typename List, typename Seq>
+struct enumerate_impl;
+
+template <typename... Types, std::size_t... INDICES>
+struct enumerate_impl<TypeList<Types...>, std::index_sequence<INDICES...>> {
+  using type = TypeList<TypeList<index<INDICES>, Types>...>;
+};
+
+template <typename List>
+using enumerate = enumerate_impl<List, std::make_index_sequence<count<List>>>::type;
+
+template <typename... Types>
+struct inherit : Types... {};
+
+template <typename Map, typename Key>
+struct map_find_impl;
+
+template <typename... Lists, typename Key>
+struct map_find_impl<TypeList<Lists...>, Key> {
+  template <typename... Other>
+  TypeList<Key, Other...> f(TypeList<Key, Other...>*);
+
+  using derived = inherit<Lists...>;
+
+  // derived* is implicitly convertible to List* for each List in Lists
+  using type = decltype(f(static_cast<derived*>(nullptr)));
+};
+
+template <typename Map, typename Key>
+using map_find = typename map_find_impl<Map, Key>::type;
+
 template <typename List>
 struct split_impl;
 
-template <template <typename...> typename List, typename First, typename Second, typename... Rest>
-struct split_impl<List<First, Second, Rest...>> { // есть хотя бы два чувака
-  using first = concat<List<First>, typename split_impl<List<Rest...>>::first>;
-  using second = concat<List<Second>, typename split_impl<List<Rest...>>::second>;
+template <template <typename...> class List, typename... Ts>
+struct split_impl<List<Ts...>> {
+private:
+  using ourList = List<Ts...>;
+  static constexpr std::size_t N = sizeof...(Ts);
+
+  static constexpr std::size_t FirstCount = (N + 1) / 2;
+  static constexpr std::size_t SecondCount = N / 2;
+
+  using FirstIdxs = std::make_index_sequence<FirstCount>;
+  using SecondIdxs = std::make_index_sequence<SecondCount>;
+
+  using enumeratedList = enumerate<ourList>;
+
+  template <typename Entry>
+  struct get_value;
+
+  template <std::size_t I, typename T>
+  struct get_value<TypeList<index<I>, T>> {
+    using type = T;
+  };
+
+  template <std::size_t... Is>
+  static constexpr List<typename get_value<map_find<enumeratedList, index<2 * Is>>>::type...>
+      select_first(std::index_sequence<Is...>);
+
+  template <std::size_t... Is>
+  static constexpr List<typename get_value<map_find<enumeratedList, index<2 * Is + 1>>>::type...>
+      select_second(std::index_sequence<Is...>);
+
+public:
+  using first = decltype(select_first(FirstIdxs{}));
+  using second = decltype(select_second(SecondIdxs{}));
 };
 
-template <template <typename...> typename List, typename... Rest>
-struct split_impl<List<Rest...>> { // 0 или 1 чувак (добавим куда-то)
-  using first = List<Rest...>;
-  using second = List<>;
+template <bool B>
+struct conditional_impl;
+
+template <>
+struct conditional_impl<true> {
+  template <typename T, typename F>
+  using value = T;
 };
+
+template <>
+struct conditional_impl<false> {
+  template <typename T, typename F>
+  using value = F;
+};
+
+template <bool B, typename T, typename F>
+using conditional = typename conditional_impl<B>::template value<T, F>;
 
 template <typename List1, typename List2, template <typename...> typename Compare>
 struct merge_impl;
@@ -129,7 +217,7 @@ template <
     typename... Rest1,
     typename... Rest2>
 struct merge_impl<List<Head1, Rest1...>, List<Head2, Rest2...>, Compare> {
-  using value = std::conditional_t<
+  using value = conditional<
       Compare<Head1, Head2>::value,
       concat<List<Head1>, merge<List<Rest1...>, List<Head2, Rest2...>, Compare>>,
       concat<List<Head2>, merge<List<Head1, Rest1...>, List<Rest2...>, Compare>>>;
@@ -151,10 +239,10 @@ struct merge_sort_impl;
 template <typename List, template <typename...> typename Compare>
 using merge_sort = typename merge_sort_impl<List, Compare>::value;
 
-template <template <typename...> typename List, template <typename...> typename Compare, typename... Types>
-struct merge_sort_impl<List<Types...>, Compare> {
-  using first = typename split_impl<List<Types...>>::first;
-  using second = typename split_impl<List<Types...>>::second;
+template <typename List, template <typename...> typename Compare>
+struct merge_sort_impl<List, Compare> {
+  using first = typename split_impl<List>::first;
+  using second = typename split_impl<List>::second;
 
   using sorted_first = merge_sort<first, Compare>;
   using sorted_second = merge_sort<second, Compare>;
