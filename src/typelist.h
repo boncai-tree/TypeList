@@ -1,7 +1,5 @@
 #pragma once
 
-#include "catch2/generators/catch_generators.hpp"
-
 #include <type_traits>
 #include <utility>
 
