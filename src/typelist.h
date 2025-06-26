@@ -1,5 +1,7 @@
 #pragma once
 
+#include "catch2/generators/catch_generators.hpp"
+
 #include <type_traits>
 #include <utility>
 
@@ -121,11 +123,11 @@ struct enumerate_impl;
 
 template <typename... Types, std::size_t... INDICES, template <typename...> typename List>
 struct enumerate_impl<List<Types...>, std::index_sequence<INDICES...>> {
-  using type = List<List<index<INDICES>, Types>...>;
+  using value = List<List<index<INDICES>, Types>...>;
 };
 
 template <typename List>
-using enumerate = enumerate_impl<List, std::make_index_sequence<count<List>>>::type;
+using enumerate = enumerate_impl<List, std::make_index_sequence<count<List>>>::value;
 
 template <typename... Types>
 struct inherit : Types... {};
@@ -141,11 +143,11 @@ struct map_find_impl<List<Lists...>, Key> {
   using derived = inherit<Lists...>;
 
   // derived* is implicitly convertible to List* for each List in Lists
-  using type = decltype(f(static_cast<derived*>(nullptr)));
+  using value = decltype(f(static_cast<derived*>(nullptr)));
 };
 
 template <typename Map, typename Key>
-using map_find = typename map_find_impl<Map, Key>::type;
+using map_find = typename map_find_impl<Map, Key>::value;
 
 template <typename List>
 struct split_impl;
@@ -169,15 +171,15 @@ private:
 
   template <std::size_t I, typename T, template <typename...> typename ListType>
   struct get_value<ListType<index<I>, T>> {
-    using type = T;
+    using value = T;
   };
 
   template <std::size_t... Is>
-  static List<typename get_value<map_find<enumeratedList, index<2 * Is>>>::type...>
+  static List<typename get_value<map_find<enumeratedList, index<2 * Is>>>::value...>
       select_first(std::index_sequence<Is...>);
 
   template <std::size_t... Is>
-  static List<typename get_value<map_find<enumeratedList, index<2 * Is + 1>>>::type...>
+  static List<typename get_value<map_find<enumeratedList, index<2 * Is + 1>>>::value...>
       select_second(std::index_sequence<Is...>);
 
 public:
@@ -203,7 +205,7 @@ struct conditional_impl<false> {
 template <bool B, typename T, typename F>
 using conditional = typename conditional_impl<B>::template value<T, F>;
 
-template <typename List1, typename List2, template <typename...> typename Compare>
+template <typename List1, typename List2, template <typename...> typename Compare, typename t = void>
 struct merge_impl;
 
 template <typename List1, typename List2, template <typename...> typename Compare>
@@ -216,21 +218,42 @@ template <
     typename Head2,
     typename... Rest1,
     typename... Rest2>
-struct merge_impl<List<Head1, Rest1...>, List<Head2, Rest2...>, Compare> {
-  using value = conditional<
-      Compare<Head1, Head2>::value,
-      concat<List<Head1>, merge<List<Rest1...>, List<Head2, Rest2...>, Compare>>,
-      concat<List<Head2>, merge<List<Head1, Rest1...>, List<Rest2...>, Compare>>>;
+struct merge_impl<
+    List<Head1, Rest1...>,
+    List<Head2, Rest2...>,
+    Compare,
+    std::enable_if_t<Compare<Head1, Head2>::value>> {
+  using value = concat<List<Head1>, merge<List<Rest1...>, List<Head2, Rest2...>, Compare>>;
 };
 
 template <
-    template <typename...> typename List1,
-    template <typename...> typename List2,
+    template <typename...> typename List,
     template <typename...> typename Compare,
+    typename Head1,
+    typename Head2,
     typename... Rest1,
     typename... Rest2>
-struct merge_impl<List1<Rest1...>, List2<Rest2...>, Compare> {
-  using value = concat<List1<Rest1...>, List2<Rest2...>>;
+struct merge_impl<
+    List<Head1, Rest1...>,
+    List<Head2, Rest2...>,
+    Compare,
+    std::enable_if_t<!Compare<Head1, Head2>::value>> {
+  using value = concat<List<Head2>, merge<List<Head1, Rest1...>, List<Rest2...>, Compare>>;
+};
+
+template <template <typename...> typename List, template <typename...> typename Compare>
+struct merge_impl<List<>, List<>, Compare> {
+  using value = List<>;
+};
+
+template <template <typename...> typename List, typename... Ts, template <typename...> typename Compare>
+struct merge_impl<List<>, List<Ts...>, Compare> {
+  using value = List<Ts...>;
+};
+
+template <template <typename...> typename List, typename... Ts, template <typename...> typename Compare>
+struct merge_impl<List<Ts...>, List<>, Compare> {
+  using value = List<Ts...>;
 };
 
 template <typename List, template <typename...> typename Compare>
